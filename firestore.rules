@@ -1,0 +1,446 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check custom claim FIRST (0 Firestore reads), then fall back to user doc
+    // so admins whose ID token has not yet refreshed still work (matches scripts/setAdmin.js).
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.get('role', '') == 'admin' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    // Keep direct field checks (not .get()) so Firestore's query constraint verifier
+    // can prove list queries filtering on status == 'PUBLISHED' && visibility == 'PUBLIC'.
+    function isPublishedPublic(data) {
+      return data.status == 'PUBLISHED' && data.visibility == 'PUBLIC';
+    }
+
+    function isDocAuthor(data) {
+      return isAuthenticated() && (request.auth.uid in data.authorIds);
+    }
+
+    // Field-type & bound helpers (handle optional fields cleanly for legacy docs)
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNullableString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isOptionalNonNegInt(data, field, maxVal) {
+      return !(field in data) || (data[field] is int && data[field] >= 0 && data[field] <= maxVal);
+    }
+
+    function isOptionalNumberRange(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidParentId(parentId) {
+      return parentId is string && parentId.size() > 0 && parentId.size() <= 128;
+    }
+
+    // =========================================================================
+    // Domain Validators
+    // =========================================================================
+
+    function isValidUserProfileFields(data) {
+      return isOptionalString(data, 'displayName', 120)
+        && isOptionalString(data, 'photoURL', 500)
+        && isOptionalString(data, 'troopName', 150)
+        && isOptionalList(data, 'savedActivityIds', 500)
+        && isOptionalList(data, 'savedMeetingIds', 500)
+        && data.updatedAt is string && data.updatedAt.size() <= 50;
+    }
+
+    function isValidUserCreate(data) {
+      return data.keys().hasAll(['displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'displayName', 'email', 'photoURL', 'troopName',
+          'savedActivityIds', 'savedMeetingIds', 'role', 'createdAt', 'updatedAt'
+        ])
+        && data.role == 'user'
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && isOptionalString(data, 'photoURL', 500)
+        && isOptionalString(data, 'troopName', 150)
+        && isOptionalList(data, 'savedActivityIds', 500)
+        && isOptionalList(data, 'savedMeetingIds', 500)
+        && data.createdAt is string && data.createdAt.size() <= 50
+        && data.updatedAt is string && data.updatedAt.size() <= 50;
+    }
+
+    function isValidAuthorList(data) {
+      return data.authorIds is list
+        && data.authorIds.size() >= 1
+        && data.authorIds.size() <= 10;
+    }
+
+    function isValidActivityFields(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.shortDescription is string && data.shortDescription.size() <= 500
+        && data.description is string && data.description.size() <= 10000
+        && isOptionalString(data, 'instructions', 15000)
+        && isOptionalString(data, 'safetyNotes', 5000)
+        && isOptionalList(data, 'tags', 30)
+        && isOptionalList(data, 'outcomes', 30)
+        && isOptionalList(data, 'materials', 100)
+        && isOptionalList(data, 'attachmentIds', 50)
+        && isOptionalList(data, 'imageIds', 50)
+        && isOptionalString(data, 'primaryAuthorName', 120)
+        && isOptionalNonNegInt(data, 'attachmentCount', 10000)
+        && isOptionalString(data, 'reviewNote', 2000)
+        && isOptionalString(data, 'locationType', 50)
+        && isOptionalString(data, 'category', 50)
+        && isOptionalString(data, 'preparationLevel', 50)
+        && isOptionalNumberRange(data, 'ageMin', 0, 150)
+        && isOptionalNumberRange(data, 'ageMax', 0, 150)
+        && isOptionalNumberRange(data, 'recommendedParticipantsMin', 0, 10000)
+        && isOptionalNumberRange(data, 'recommendedParticipantsMax', 0, 10000)
+        && isOptionalNumberRange(data, 'durationMinutes', 0, 10080)
+        && isOptionalNumberRange(data, 'estimatedCost', 0, 100000000)
+        && isOptionalString(data, 'createdAt', 50)
+        && isOptionalString(data, 'updatedAt', 50)
+        && data.visibility in ['PRIVATE', 'PUBLIC']
+        && data.status in ['DRAFT', 'PENDING_REVIEW', 'PUBLISHED', 'ARCHIVED'];
+    }
+
+    function isValidMeetingFields(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.shortDescription is string && data.shortDescription.size() <= 500
+        && data.description is string && data.description.size() <= 10000
+        && isOptionalList(data, 'tags', 30)
+        && isOptionalList(data, 'goals', 30)
+        && isOptionalString(data, 'preparationNotes', 10000)
+        && isOptionalList(data, 'materials', 100)
+        && isOptionalList(data, 'referencedActivityIds', 100)
+        && isOptionalList(data, 'attachmentIds', 50)
+        && isOptionalList(data, 'imageIds', 50)
+        && isOptionalString(data, 'primaryAuthorName', 120)
+        && isOptionalNonNegInt(data, 'attachmentCount', 10000)
+        && isOptionalString(data, 'reviewNote', 2000)
+        && isOptionalString(data, 'locationType', 50)
+        && isOptionalString(data, 'category', 50)
+        && isOptionalNumberRange(data, 'ageMin', 0, 150)
+        && isOptionalNumberRange(data, 'ageMax', 0, 150)
+        && isOptionalNumberRange(data, 'recommendedParticipantsMin', 0, 10000)
+        && isOptionalNumberRange(data, 'recommendedParticipantsMax', 0, 10000)
+        && isOptionalNumberRange(data, 'totalDurationMinutes', 0, 10080)
+        && isOptionalString(data, 'createdAt', 50)
+        && isOptionalString(data, 'updatedAt', 50)
+        && data.visibility in ['PRIVATE', 'PUBLIC']
+        && data.status in ['DRAFT', 'PENDING_REVIEW', 'PUBLISHED', 'ARCHIVED'];
+    }
+
+    function isValidLocalActivityData(data) {
+      return !('localActivityData' in data)
+        || data.localActivityData == null
+        || (
+          data.localActivityData is map
+          && isOptionalString(data.localActivityData, 'title', 200)
+          && isOptionalString(data.localActivityData, 'shortDescription', 500)
+          && isOptionalString(data.localActivityData, 'description', 10000)
+          && isOptionalString(data.localActivityData, 'instructions', 15000)
+          && isOptionalNumberRange(data.localActivityData, 'durationMinutes', 0, 1440)
+          && isOptionalList(data.localActivityData, 'materials', 100)
+          && isOptionalList(data.localActivityData, 'tags', 30)
+          && isOptionalList(data.localActivityData, 'outcomes', 30)
+          && isOptionalNumberRange(data.localActivityData, 'ageMin', 0, 150)
+          && isOptionalNumberRange(data.localActivityData, 'ageMax', 0, 150)
+          && isOptionalString(data.localActivityData, 'locationType', 50)
+          && isOptionalString(data.localActivityData, 'category', 50)
+        );
+    }
+
+    function isValidMeetingItem(data, meetingId) {
+      return data.type in ['OPENING', 'ACTIVITY', 'BREAK', 'CLOSING', 'CUSTOM']
+        && data.title is string && data.title.size() <= 200
+        && data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 1440
+        && (!('meetingId' in data) || data.meetingId == meetingId)
+        && isOptionalString(data, 'id', 128)
+        && isOptionalNumberRange(data, 'order', 0, 1000)
+        && isOptionalString(data, 'description', 5000)
+        && isOptionalString(data, 'notes', 5000)
+        && isOptionalNullableString(data, 'activityId', 128)
+        && isOptionalList(data, 'materials', 100)
+        && isValidLocalActivityData(data);
+    }
+
+    function isValidAttachmentCreate(data) {
+      return data.keys().hasAll([
+          'name', 'dataUrl', 'contentType', 'size',
+          'uploadedBy', 'createdAt', 'parentType', 'parentId'
+        ])
+        && data.keys().hasOnly([
+          'name', 'dataUrl', 'contentType', 'size',
+          'uploadedBy', 'createdAt', 'parentType', 'parentId'
+        ])
+        && data.uploadedBy == request.auth.uid
+        && data.parentType in ['activity', 'meeting']
+        && isValidParentId(data.parentId)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 255
+        && data.size is int && data.size > 0 && data.size <= 716800
+        && data.dataUrl is string && data.dataUrl.size() >= 5 && data.dataUrl.size() <= 1000000
+        && data.dataUrl[0:5] == 'data:'
+        && data.createdAt is string && data.createdAt.size() <= 50
+        && data.contentType in [
+          'application/pdf',
+          'application/msword',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'text/plain',
+          'image/png',
+          'image/jpeg',
+          'image/webp'
+        ];
+    }
+
+    // =========================================================================
+    // Parent Lookup Helpers (for subcollections & attachments)
+    // =========================================================================
+
+    function isParentReadable(parentType, parentId) {
+      return isValidParentId(parentId) && (
+        (
+          parentType == 'activity' &&
+          exists(/databases/$(database)/documents/activities/$(parentId)) &&
+          (
+            isPublishedPublic(get(/databases/$(database)/documents/activities/$(parentId)).data) ||
+            isDocAuthor(get(/databases/$(database)/documents/activities/$(parentId)).data)
+          )
+        ) || (
+          parentType == 'meeting' &&
+          exists(/databases/$(database)/documents/meetings/$(parentId)) &&
+          (
+            isPublishedPublic(get(/databases/$(database)/documents/meetings/$(parentId)).data) ||
+            isDocAuthor(get(/databases/$(database)/documents/meetings/$(parentId)).data)
+          )
+        )
+      );
+    }
+
+    function isParentAuthor(parentType, parentId) {
+      return isAuthenticated() && isValidParentId(parentId) && (
+        (
+          parentType == 'activity' &&
+          exists(/databases/$(database)/documents/activities/$(parentId)) &&
+          isDocAuthor(get(/databases/$(database)/documents/activities/$(parentId)).data)
+        ) || (
+          parentType == 'meeting' &&
+          exists(/databases/$(database)/documents/meetings/$(parentId)) &&
+          isDocAuthor(get(/databases/$(database)/documents/meetings/$(parentId)).data)
+        )
+      );
+    }
+
+    // Uses getAfter() fallback ONLY when the parent does not yet exist, enabling
+    // atomic writeBatch creation of a parent doc + child docs in the same batch.
+    // The parent doc's own create rule still enforces primaryAuthorId/authorIds.
+    function isParentAuthorOrAfter(parentType, parentId) {
+      return isAuthenticated() && isValidParentId(parentId) && (
+        (
+          parentType == 'activity' && (
+            exists(/databases/$(database)/documents/activities/$(parentId))
+              ? isDocAuthor(get(/databases/$(database)/documents/activities/$(parentId)).data)
+              : (existsAfter(/databases/$(database)/documents/activities/$(parentId)) &&
+                 isDocAuthor(getAfter(/databases/$(database)/documents/activities/$(parentId)).data))
+          )
+        ) || (
+          parentType == 'meeting' && (
+            exists(/databases/$(database)/documents/meetings/$(parentId))
+              ? isDocAuthor(get(/databases/$(database)/documents/meetings/$(parentId)).data)
+              : (existsAfter(/databases/$(database)/documents/meetings/$(parentId)) &&
+                 isDocAuthor(getAfter(/databases/$(database)/documents/meetings/$(parentId)).data))
+          )
+        )
+      );
+    }
+
+    // =========================================================================
+    // Collections
+    // =========================================================================
+
+    // === Users (PII-protected) ===
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create: if isOwner(userId) && isValidUserCreate(request.resource.data);
+
+      allow update: if (
+          isOwner(userId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'troopName',
+            'savedActivityIds', 'savedMeetingIds', 'updatedAt'
+          ])
+          && isValidUserProfileFields(request.resource.data)
+        ) || (
+          isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'updatedAt'])
+          && request.resource.data.role in ['user', 'admin']
+          && request.resource.data.updatedAt is string
+          && request.resource.data.updatedAt.size() <= 50
+        );
+
+      allow delete: if false;
+    }
+
+    // === Activities ===
+    match /activities/{activityId} {
+      allow read: if isPublishedPublic(resource.data)
+        || isAdmin()
+        || isDocAuthor(resource.data);
+
+      allow create: if isAuthenticated()
+        && request.resource.data.primaryAuthorId == request.auth.uid
+        && request.auth.uid in request.resource.data.authorIds
+        && isValidAuthorList(request.resource.data)
+        && request.resource.data.status == 'DRAFT'
+        && !('reviewNote' in request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          'title', 'shortDescription', 'description', 'instructions',
+          'authorIds', 'primaryAuthorId', 'primaryAuthorName',
+          'ageMin', 'ageMax', 'recommendedParticipantsMin', 'recommendedParticipantsMax',
+          'durationMinutes', 'locationType', 'category', 'tags', 'outcomes',
+          'preparationLevel', 'estimatedCost', 'safetyNotes', 'materials',
+          'attachmentIds', 'attachmentCount', 'imageIds',
+          'visibility', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidActivityFields(request.resource.data);
+
+      allow update: if (
+          isAdmin()
+          && isValidAuthorList(request.resource.data)
+          && isValidActivityFields(request.resource.data)
+        ) || (
+          isDocAuthor(resource.data)
+          && request.resource.data.primaryAuthorId == resource.data.primaryAuthorId
+          && request.auth.uid in request.resource.data.authorIds
+          && isValidAuthorList(request.resource.data)
+          && request.resource.data.status in ['DRAFT', 'PENDING_REVIEW']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'shortDescription', 'description', 'instructions',
+            'authorIds', 'primaryAuthorName',
+            'ageMin', 'ageMax', 'recommendedParticipantsMin', 'recommendedParticipantsMax',
+            'durationMinutes', 'locationType', 'category', 'tags', 'outcomes',
+            'preparationLevel', 'estimatedCost', 'safetyNotes', 'materials',
+            'attachmentIds', 'attachmentCount', 'imageIds',
+            'visibility', 'status', 'updatedAt'
+          ])
+          && isValidActivityFields(request.resource.data)
+        );
+
+      allow delete: if isAdmin()
+        || (isDocAuthor(resource.data) && resource.data.status == 'DRAFT');
+    }
+
+    // === Meetings ===
+    match /meetings/{meetingId} {
+      allow read: if isPublishedPublic(resource.data)
+        || isAdmin()
+        || isDocAuthor(resource.data);
+
+      allow create: if isAuthenticated()
+        && request.resource.data.primaryAuthorId == request.auth.uid
+        && request.auth.uid in request.resource.data.authorIds
+        && isValidAuthorList(request.resource.data)
+        && request.resource.data.status == 'DRAFT'
+        && !('reviewNote' in request.resource.data)
+        && request.resource.data.keys().hasOnly([
+          'title', 'shortDescription', 'description',
+          'authorIds', 'primaryAuthorId', 'primaryAuthorName',
+          'ageMin', 'ageMax', 'recommendedParticipantsMin', 'recommendedParticipantsMax',
+          'locationType', 'category', 'tags', 'goals', 'preparationNotes', 'materials',
+          'totalDurationMinutes', 'referencedActivityIds',
+          'attachmentIds', 'attachmentCount', 'imageIds',
+          'visibility', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidMeetingFields(request.resource.data);
+
+      allow update: if (
+          isAdmin()
+          && isValidAuthorList(request.resource.data)
+          && isValidMeetingFields(request.resource.data)
+        ) || (
+          isDocAuthor(resource.data)
+          && request.resource.data.primaryAuthorId == resource.data.primaryAuthorId
+          && request.auth.uid in request.resource.data.authorIds
+          && isValidAuthorList(request.resource.data)
+          && request.resource.data.status in ['DRAFT', 'PENDING_REVIEW']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'shortDescription', 'description',
+            'authorIds', 'primaryAuthorName',
+            'ageMin', 'ageMax', 'recommendedParticipantsMin', 'recommendedParticipantsMax',
+            'locationType', 'category', 'tags', 'goals', 'preparationNotes', 'materials',
+            'totalDurationMinutes', 'referencedActivityIds',
+            'attachmentIds', 'attachmentCount', 'imageIds',
+            'visibility', 'status', 'updatedAt'
+          ])
+          && isValidMeetingFields(request.resource.data)
+        );
+
+      allow delete: if isAdmin()
+        || (isDocAuthor(resource.data) && resource.data.status == 'DRAFT');
+
+      // === Meeting Items subcollection ===
+      match /items/{itemId} {
+        allow read: if isAdmin() || isParentReadable('meeting', meetingId);
+
+        allow create, update: if (
+            isAdmin() || isParentAuthorOrAfter('meeting', meetingId)
+          )
+          && request.resource.data.keys().hasOnly([
+            'id', 'meetingId', 'type', 'order', 'title', 'description',
+            'durationMinutes', 'activityId', 'localActivityData', 'materials', 'notes'
+          ])
+          && isValidMeetingItem(request.resource.data, meetingId);
+
+        allow delete: if isAdmin() || isParentAuthor('meeting', meetingId);
+      }
+    }
+
+    // === Attachments (Base64 data URLs on Spark free tier) ===
+    match /attachments/{attachmentId} {
+      allow read: if isAdmin()
+        || (isAuthenticated() && resource.data.uploadedBy == request.auth.uid)
+        || isParentReadable(resource.data.parentType, resource.data.parentId);
+
+      allow create: if isAuthenticated()
+        && isValidAttachmentCreate(request.resource.data)
+        && (isAdmin() || isParentAuthorOrAfter(
+          request.resource.data.parentType,
+          request.resource.data.parentId
+        ));
+
+      // Attachments are immutable
+      allow update: if false;
+
+      allow delete: if isAdmin()
+        || (isAuthenticated() && resource.data.uploadedBy == request.auth.uid)
+        || isParentAuthor(resource.data.parentType, resource.data.parentId);
+    }
+
+    // === Default Deny ===
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

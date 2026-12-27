@@ -1,0 +1,603 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =====================================================================
+ * eVodnik — "Šumski terenski dnevnik" & "Noćni kamp" Design System
+ * Naturalistic palette inspired by pine forests, cedar bark, warm
+ * parchment field journals, and campfire amber.
+ * Zero extra runtime libraries — pure CSS + lightweight SVG textures.
+ * ===================================================================== */
+
+:root {
+  /* Surfaces (Šumski terenski dnevnik — Light) */
+  --bg-canvas: #F6F1E7;
+  --bg-surface: #FFFDF8;
+  --bg-surface-muted: #EDE4D3;
+  --bg-surface-hover: #F2EADF;
+  --bg-bark: #2E2318;
+  --bg-bark-soft: #3D2E20;
+
+  /* Forest & Pine */
+  --forest-950: #0F2117;
+  --forest-900: #163020;
+  --forest-800: #1D3F2A;
+  --forest-700: #234E33;
+  --forest-600: #2D6A4F;
+  --forest-500: #40916C;
+  --forest-200: #BFE0CA;
+  --forest-100: #E3EFE6;
+
+  /* Cedar & Birch Wood */
+  --wood-700: #6B4423;
+  --wood-600: #7B4F2A;
+  --wood-500: #8D5B34;
+  --wood-300: #C8B093;
+  --wood-200: #DCCBB4;
+  --wood-100: #EFE6D6;
+
+  /* Campfire Amber */
+  --amber-700: #9E4E12;
+  --amber-600: #C96A1B;
+  --amber-500: #E07A22;
+  --amber-200: #F4CFA8;
+  --amber-100: #FBEBD8;
+
+  /* Typography */
+  --text-primary: #221C15;
+  --text-secondary: #53483B;
+  --text-muted: #786B5B;
+  --text-on-dark: #F6F1E7;
+
+  /* Borders & Shadows */
+  --border-subtle: #DFD5C3;
+  --border-strong: #C8B99F;
+  --shadow-card: 0 1px 2px rgba(46, 35, 24, 0.05), 0 6px 18px -10px rgba(46, 35, 24, 0.14);
+  --shadow-card-hover: 0 4px 10px rgba(46, 35, 24, 0.08), 0 16px 32px -14px rgba(22, 48, 32, 0.22);
+  --shadow-popover: 0 18px 42px -12px rgba(22, 18, 12, 0.26);
+
+  /* Fonts */
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.dark {
+  /* Surfaces (Noćni kamp — Dark) */
+  --bg-canvas: #121814;
+  --bg-surface: #1A231D;
+  --bg-surface-muted: #222E26;
+  --bg-surface-hover: #27352C;
+  --bg-bark: #0C110E;
+  --bg-bark-soft: #161F19;
+
+  /* Forest & Pine (adjusted for dark contrast) */
+  --forest-950: #0B140F;
+  --forest-900: #152B1E;
+  --forest-800: #1C3A28;
+  --forest-700: #3E8E63;
+  --forest-600: #4EA877;
+  --forest-500: #6BC090;
+  --forest-200: #2C543E;
+  --forest-100: #1D3326;
+
+  /* Wood */
+  --wood-700: #D1A474;
+  --wood-600: #BE8C59;
+  --wood-500: #B07D4F;
+  --wood-300: #5B4A38;
+  --wood-200: #3A2F24;
+  --wood-100: #262019;
+
+  /* Campfire Ember */
+  --amber-700: #F8BA73;
+  --amber-600: #F08C34;
+  --amber-500: #F59E45;
+  --amber-200: #5E3B1D;
+  --amber-100: #362415;
+
+  /* Typography */
+  --text-primary: #F2ECE1;
+  --text-secondary: #C8BFB0;
+  --text-muted: #8F9D93;
+  --text-on-dark: #F6F1E7;
+
+  /* Borders & Shadows */
+  --border-subtle: #2A382F;
+  --border-strong: #3C4F42;
+  --shadow-card: 0 2px 4px rgba(0, 0, 0, 0.25), 0 10px 24px -12px rgba(0, 0, 0, 0.45);
+  --shadow-card-hover: 0 6px 14px rgba(0, 0, 0, 0.35), 0 18px 34px -14px rgba(0, 0, 0, 0.6);
+  --shadow-popover: 0 20px 46px -10px rgba(0, 0, 0, 0.65);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 260ms ease, color 260ms ease;
+    overflow-x: hidden;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--amber-500);
+    outline-offset: 2px;
+  }
+
+  /* Naturalistic subtle scrollbar */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--bg-surface-muted);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 9999px;
+    border: 2px solid var(--bg-surface-muted);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--wood-500);
+  }
+}
+
+/* =====================================================================
+ * Organic SVG Background Textures (Inline — 0 network requests)
+ * ===================================================================== */
+
+.bg-topo {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cg fill='none' stroke='%23E8DCC5' stroke-opacity='0.14' stroke-width='1.1'%3E%3Cpath d='M-20 80 C 60 30, 140 130, 220 70 S 330 20, 380 85'/%3E%3Cpath d='M-20 120 C 70 70, 150 175, 240 115 S 335 75, 380 135'/%3E%3Cpath d='M-20 165 C 80 120, 160 220, 255 160 S 340 130, 380 180'/%3E%3Cpath d='M-20 220 C 60 180, 145 265, 235 225 S 325 190, 380 235'/%3E%3Cpath d='M-20 275 C 75 245, 165 320, 260 275 S 345 250, 380 285'/%3E%3Cpath d='M120 40 C 165 18, 220 45, 210 85 C 200 125, 130 125, 108 90 C 90 62, 100 50, 120 40 Z'/%3E%3Cpath d='M140 54 C 168 42, 194 58, 188 80 C 182 102, 142 104, 130 82 C 122 68, 126 60, 140 54 Z'/%3E%3Cpath d='M35 280 C 70 250, 125 270, 118 308 C 110 342, 52 346, 32 320 C 20 302, 22 292, 35 280 Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 360px 360px;
+}
+
+.bg-paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%238D5B34' stroke-opacity='0.06' stroke-width='1'%3E%3Cpath d='M0 24 Q 55 18, 110 24 T 220 24'/%3E%3Cpath d='M0 68 Q 55 75, 110 68 T 220 68'/%3E%3Cpath d='M0 116 Q 55 109, 110 116 T 220 116'/%3E%3Cpath d='M0 162 Q 55 168, 110 162 T 220 162'/%3E%3Cpath d='M0 202 Q 55 196, 110 202 T 220 202'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+.bg-wood-strip {
+  background: linear-gradient(
+    90deg,
+    var(--wood-700) 0%,
+    var(--wood-500) 35%,
+    var(--amber-600) 68%,
+    var(--forest-600) 100%
+  );
+}
+
+/* =====================================================================
+ * Organic Pure-CSS Animations
+ * ===================================================================== */
+
+@keyframes fadeUpIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes leafSway {
+  0%, 100% {
+    transform: rotate(-2.5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(2.5deg) translateY(-3px);
+  }
+}
+
+@keyframes emberGlow {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes compassSpinSlow {
+  0% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+  100% {
+    transform: rotate(-8deg);
+  }
+}
+
+@keyframes shimmerWood {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUpIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-leaf-sway {
+  animation: leafSway 6.5s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.animate-ember-glow {
+  animation: emberGlow 3.2s ease-in-out infinite;
+}
+
+.animate-compass {
+  animation: compassSpinSlow 5.5s ease-in-out infinite;
+}
+
+.animate-toast {
+  animation: toastSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.skeleton-wood {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-muted) 25%,
+    var(--bg-surface-hover) 50%,
+    var(--bg-surface-muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmerWood 1.6s ease-in-out infinite;
+}
+
+.stagger-1 { animation-delay: 40ms; }
+.stagger-2 { animation-delay: 90ms; }
+.stagger-3 { animation-delay: 140ms; }
+.stagger-4 { animation-delay: 190ms; }
+.stagger-5 { animation-delay: 240ms; }
+.stagger-6 { animation-delay: 290ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-leaf-sway,
+  .animate-ember-glow,
+  .animate-compass,
+  .animate-toast,
+  .skeleton-wood {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* =====================================================================
+ * Naturalistic UI Components
+ * ===================================================================== */
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border-radius: 0.75rem;
+    padding: 0.625rem 1.05rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      box-shadow 150ms ease,
+      color 150ms ease;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background-color: var(--forest-700);
+    color: #FDFBF7;
+    box-shadow: 0 2px 6px rgba(22, 48, 32, 0.22);
+    border: 1px solid transparent;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--forest-600);
+    box-shadow: 0 6px 14px rgba(22, 48, 32, 0.28);
+    transform: translateY(-1px);
+  }
+
+  .btn-amber {
+    background-color: var(--amber-600);
+    color: #FFFDF8;
+    box-shadow: 0 2px 8px rgba(201, 106, 27, 0.28);
+    border: 1px solid transparent;
+  }
+
+  .btn-amber:hover:not(:disabled) {
+    background-color: var(--amber-500);
+    box-shadow: 0 6px 18px rgba(224, 122, 34, 0.35);
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 1px 2px rgba(46, 35, 24, 0.06);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--bg-surface-hover);
+    border-color: var(--wood-500);
+  }
+
+  .btn-danger {
+    background-color: #B43E32;
+    color: #FFFDF8;
+    border: 1px solid transparent;
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background-color: #9A3328;
+  }
+
+  .btn-ghost {
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid transparent;
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--text-primary);
+    background-color: var(--bg-surface-muted);
+  }
+
+  /* Input fields */
+  .input-field {
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    padding: 0.625rem 0.9rem;
+    font-size: 0.875rem;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+
+  .input-field::placeholder {
+    color: var(--text-muted);
+  }
+
+  .input-field:focus {
+    border-color: var(--forest-500);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--forest-500) 20%, transparent);
+    outline: none;
+  }
+
+  .input-field:disabled {
+    background-color: var(--bg-surface-muted);
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+
+  .label {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 0.375rem;
+    letter-spacing: 0.01em;
+  }
+
+  /* Naturalistic journal card */
+  .card,
+  .card-natural {
+    background-color: var(--bg-surface);
+    border-radius: 1rem;
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-card);
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms ease,
+      border-color 220ms ease;
+  }
+
+  .card-interactive:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--forest-500);
+  }
+
+  .card-wood-top {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card-wood-top::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--forest-600), var(--wood-500), var(--amber-500));
+    opacity: 0.78;
+    transition: opacity 200ms ease;
+  }
+
+  .card-wood-top:hover::before {
+    opacity: 1;
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 9999px;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1rem;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .badge-emerald,
+  .badge-forest {
+    background-color: var(--forest-100);
+    color: var(--forest-700);
+    border: 1px solid var(--forest-200);
+  }
+
+  .badge-amber {
+    background-color: var(--amber-100);
+    color: var(--amber-700);
+    border: 1px solid var(--amber-200);
+  }
+
+  .badge-wood {
+    background-color: var(--wood-100);
+    color: var(--wood-700);
+    border: 1px solid var(--wood-200);
+  }
+
+  .badge-red {
+    background-color: #FCECEB;
+    color: #9A3328;
+    border: 1px solid #F3C6C1;
+  }
+
+  .dark .badge-red {
+    background-color: #3A1D1B;
+    color: #F4A39B;
+    border: 1px solid #5E2E2B;
+  }
+
+  .badge-gray {
+    background-color: var(--bg-surface-muted);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .badge-blue,
+  .badge-river {
+    background-color: #E6F0F2;
+    color: #20525C;
+    border: 1px solid #C2DAE0;
+  }
+
+  .dark .badge-blue,
+  .dark .badge-river {
+    background-color: #1A2F34;
+    color: #88C5D2;
+    border: 1px solid #2A4B52;
+  }
+
+  .badge-purple {
+    background-color: #F1ECF4;
+    color: #5C3D70;
+    border: 1px solid #D9CBE2;
+  }
+
+  .dark .badge-purple {
+    background-color: #2B2133;
+    color: #CFAFE3;
+    border: 1px solid #493857;
+  }
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* =====================================================================
+ * Field Print / PDF Stylesheet
+ * Optimized for clean black-and-white / color field handouts
+ * ===================================================================== */
+
+@media print {
+  @page {
+    margin: 14mm;
+    size: A4;
+  }
+
+  html, body {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    font-size: 11pt !important;
+  }
+
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .card,
+  .card-natural {
+    box-shadow: none !important;
+    border: 1px solid #CCCCCC !important;
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 12pt !important;
+  }
+
+  .card-wood-top::before {
+    display: none !important;
+  }
+
+  a {
+    text-decoration: none !important;
+    color: #111111 !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
+.print-only {
+  display: none;
+}
